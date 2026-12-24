@@ -4,24 +4,45 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  runApp(const MaterialApp(home: BugListScreen()));
+  runApp(
+    const MaterialApp(debugShowCheckedModeBanner: false, home: BugListScreen()),
+  );
 }
 
+const severities = ['Low', 'Medium', 'High'];
+const statuses = ['Open', 'In Progress', 'Fixed'];
+
 class Bug {
-  Bug(this.title, this.severity, {this.isFixed = false});
+  Bug({
+    required this.title,
+    required this.severity,
+    this.status = 'Open',
+    this.description = '',
+    this.steps = '',
+  });
 
   final String title;
   final String severity;
-  bool isFixed;
+  final String status;
+  final String description;
+  final String steps;
 
   Map<String, dynamic> toMap() => {
     'title': title,
     'severity': severity,
-    'isFixed': isFixed,
+    'status': status,
+    'description': description,
+    'steps': steps,
   };
 
-  static Bug fromMap(Map<String, dynamic> map) =>
-      Bug(map['title'], map['severity'], isFixed: map['isFixed']);
+  // Also reads bugs saved by the older version of the app
+  static Bug fromMap(Map<String, dynamic> map) => Bug(
+    title: map['title'],
+    severity: map['severity'],
+    status: map['status'] ?? (map['isFixed'] == true ? 'Fixed' : 'Open'),
+    description: map['description'] ?? '',
+    steps: map['steps'] ?? '',
+  );
 }
 
 class BugListScreen extends StatefulWidget {
@@ -64,9 +85,27 @@ class _BugListScreenState extends State<BugListScreen> {
     final title = controller.text.trim();
     if (title.isEmpty) return;
 
-    setState(() => bugs.add(Bug(title, severity)));
+    setState(() => bugs.add(Bug(title: title, severity: severity)));
     controller.clear();
     saveBugs();
+  }
+
+  // Open the details screen and replace the bug if it was edited
+  Future<void> openBug(Bug bug) async {
+    final updated = await Navigator.push<Bug>(
+      context,
+      MaterialPageRoute(builder: (_) => BugDetailScreen(bug: bug)),
+    );
+    if (updated == null || !mounted) return;
+
+    setState(() => bugs[bugs.indexOf(bug)] = updated);
+    saveBugs();
+  }
+
+  Color statusColor(String status) {
+    if (status == 'Fixed') return Colors.green;
+    if (status == 'In Progress') return Colors.orange;
+    return Colors.red;
   }
 
   @override
@@ -77,18 +116,16 @@ class _BugListScreenState extends State<BugListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fixed = bugs.where((b) => b.isFixed).length;
     final counts = {
       'All': bugs.length,
-      'Open': bugs.length - fixed,
-      'Fixed': fixed,
+      for (final s in statuses) s: bugs.where((b) => b.status == s).length,
     };
 
     final shown = bugs.where((b) {
       final matchesSearch = b.title.toLowerCase().contains(
         search.toLowerCase(),
       );
-      final matchesFilter = filter == 'All' || b.isFixed == (filter == 'Fixed');
+      final matchesFilter = filter == 'All' || b.status == filter;
       return matchesSearch && matchesFilter;
     }).toList();
 
@@ -110,7 +147,7 @@ class _BugListScreenState extends State<BugListScreen> {
                 const SizedBox(width: 12),
                 DropdownButton<String>(
                   value: severity,
-                  items: ['Low', 'Medium', 'High']
+                  items: severities
                       .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                       .toList(),
                   onChanged: (value) => setState(() => severity = value!),
@@ -149,28 +186,137 @@ class _BugListScreenState extends State<BugListScreen> {
                     itemCount: shown.length,
                     itemBuilder: (context, index) {
                       final bug = shown[index];
-                      return CheckboxListTile(
+                      return ListTile(
                         key: ObjectKey(bug),
-                        title: Text(bug.title),
-                        subtitle: Text(
-                          '${bug.severity} - ${bug.isFixed ? 'Fixed' : 'Open'}',
+                        leading: Icon(
+                          Icons.bug_report,
+                          color: statusColor(bug.status),
                         ),
-                        value: bug.isFixed,
-                        secondary: IconButton(
+                        title: Text(bug.title),
+                        subtitle: Text('${bug.severity} - ${bug.status}'),
+                        trailing: IconButton(
                           icon: const Icon(Icons.delete),
                           onPressed: () {
                             setState(() => bugs.remove(bug));
                             saveBugs();
                           },
                         ),
-                        onChanged: (value) {
-                          setState(() => bug.isFixed = value ?? false);
-                          saveBugs();
-                        },
+                        onTap: () => openBug(bug),
                       );
                     },
                   ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class BugDetailScreen extends StatefulWidget {
+  const BugDetailScreen({super.key, required this.bug});
+
+  final Bug bug;
+
+  @override
+  State<BugDetailScreen> createState() => _BugDetailScreenState();
+}
+
+class _BugDetailScreenState extends State<BugDetailScreen> {
+  late final TextEditingController titleController;
+  late final TextEditingController descriptionController;
+  late final TextEditingController stepsController;
+  late String severity;
+  late String status;
+
+  @override
+  void initState() {
+    super.initState();
+    titleController = TextEditingController(text: widget.bug.title);
+    descriptionController = TextEditingController(text: widget.bug.description);
+    stepsController = TextEditingController(text: widget.bug.steps);
+    severity = widget.bug.severity;
+    status = widget.bug.status;
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    descriptionController.dispose();
+    stepsController.dispose();
+    super.dispose();
+  }
+
+  void save() {
+    final title = titleController.text.trim();
+    if (title.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Title cannot be empty')));
+      return;
+    }
+
+    // Send the edited bug back to the list screen
+    Navigator.pop(
+      context,
+      Bug(
+        title: title,
+        severity: severity,
+        status: status,
+        description: descriptionController.text.trim(),
+        steps: stepsController.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Bug Details')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            controller: titleController,
+            decoration: const InputDecoration(labelText: 'Title'),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: severity,
+            decoration: const InputDecoration(labelText: 'Severity'),
+            items: severities
+                .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                .toList(),
+            onChanged: (value) => setState(() => severity = value!),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: status,
+            decoration: const InputDecoration(labelText: 'Status'),
+            items: statuses
+                .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                .toList(),
+            onChanged: (value) => setState(() => status = value!),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: descriptionController,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Description',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: stepsController,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              labelText: 'Steps to reproduce',
+              hintText: '1. Open the app\n2. Tap Login\n3. Nothing happens',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(onPressed: save, child: const Text('Save changes')),
         ],
       ),
     );
