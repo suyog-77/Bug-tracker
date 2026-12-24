@@ -12,6 +12,7 @@ class BugController extends GetxController {
   final search = ''.obs;
   final filter = 'All'.obs;
   final severity = 'Low'.obs;
+  final isSearching = false.obs;
   final titleController = TextEditingController();
 
   @override
@@ -24,6 +25,11 @@ class BugController extends GetxController {
   void onClose() {
     titleController.dispose();
     super.onClose();
+  }
+
+  void toggleSearch() {
+    isSearching.toggle();
+    if (!isSearching.value) search.value = '';
   }
 
   Future<void> loadBugs() async {

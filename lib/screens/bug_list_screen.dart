@@ -24,7 +24,27 @@ class BugListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Bug Tracker')),
+      appBar: AppBar(
+        // Small search icon on the left; it becomes ✕ while searching
+        leading: Obx(
+          () => IconButton(
+            icon: Icon(c.isSearching.value ? Icons.close : Icons.search),
+            onPressed: c.toggleSearch,
+          ),
+        ),
+        title: Obx(
+          () => c.isSearching.value
+              ? TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Search bugs',
+                    border: InputBorder.none,
+                  ),
+                  onChanged: (value) => c.search.value = value,
+                )
+              : const Text('Bug Tracker'),
+        ),
+      ),
       body: Column(
         children: [
           Padding(
@@ -39,39 +59,33 @@ class BugListScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Obx(() => DropdownButton<String>(
-                      value: c.severity.value,
-                      items: severities
-                          .map((s) =>
-                              DropdownMenuItem(value: s, child: Text(s)))
-                          .toList(),
-                      onChanged: (value) => c.severity.value = value!,
-                    )),
+                Obx(
+                  () => DropdownButton<String>(
+                    value: c.severity.value,
+                    items: severities
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (value) => c.severity.value = value!,
+                  ),
+                ),
                 IconButton(icon: const Icon(Icons.add), onPressed: c.addBug),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: TextField(
-              decoration: const InputDecoration(
-                labelText: 'Search bugs',
-                prefixIcon: Icon(Icons.search),
-              ),
-              onChanged: (value) => c.search.value = value,
+          Obx(
+            () => Wrap(
+              spacing: 8,
+              children: ['All', ...statuses]
+                  .map(
+                    (name) => ChoiceChip(
+                      label: Text('$name (${c.countFor(name)})'),
+                      selected: c.filter.value == name,
+                      onSelected: (_) => c.filter.value = name,
+                    ),
+                  )
+                  .toList(),
             ),
           ),
-          const SizedBox(height: 12),
-          Obx(() => Wrap(
-                spacing: 8,
-                children: ['All', ...statuses]
-                    .map((name) => ChoiceChip(
-                          label: Text('$name (${c.countFor(name)})'),
-                          selected: c.filter.value == name,
-                          onSelected: (_) => c.filter.value = name,
-                        ))
-                    .toList(),
-              )),
           Expanded(
             child: Obx(() {
               final shown = c.filtered;
