@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../controllers/bug_controller.dart';
 import '../models/bug.dart';
 import 'bug_detail_screen.dart';
+import 'dashboard_screen.dart';
 
 Color _statusColor(String status) {
   if (status == 'Fixed') return Colors.green;
@@ -44,6 +45,12 @@ class BugListScreen extends StatelessWidget {
                 )
               : const Text('Bug Tracker'),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bar_chart),
+            onPressed: () => Get.to(() => const DashboardScreen()),
+          ),
+        ],
       ),
       body: Column(
         children: [
