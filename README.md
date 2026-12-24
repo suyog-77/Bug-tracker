@@ -22,7 +22,8 @@ A simple Flutter app for tracking software bugs, built while learning Flutter.
 2. Clone this project: `git clone https://github.com/suyog-77/Bug-tracker.git`
 3. Go to the project folder and run `flutter pub get`
 4. Run `flutter run`
-
+## Screenshots
+<img src="screenshots/list.png" width="250"> <img src="screenshots/details.png" width="250"> <img src="screenshots/dashboard.png" width="250">
 ## Planned
 
 - Login with Firebase
