@@ -1,17 +1,30 @@
-# bug_tracker
+# Bug Tracker
 
-A new Flutter project.
+A simple Flutter app for tracking software bugs, built while learning Flutter.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- Add a bug with a title and severity (Low, Medium, High)
+- Mark a bug as fixed or open
+- Delete a bug
+- Search bugs by title
+- Filter by All, Open or Fixed, with a count on each
+- Bugs are saved on the device, so they stay after a restart
 
-A few resources to get you started if this is your first Flutter project:
+## Built with
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- Flutter and Dart
+- shared_preferences for local storage
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## How to run
+
+1. Install Flutter: https://docs.flutter.dev/get-started/install
+2. Clone this project: `git clone https://github.com/suyog-77/Bug-tracker.git`
+3. Go to the project folder and run `flutter pub get`
+4. Run `flutter run`
+
+## Planned
+
+- Login with Firebase
+- Edit bug and steps to reproduce
+- Screenshots and a dashboard
