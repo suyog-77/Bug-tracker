@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "282161057065",
+    "project_id": "bug-tracker-90fb3",
+    "storage_bucket": "bug-tracker-90fb3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:282161057065:android:8cba02ecaddf5eb4ea7b38",
+        "android_client_info": {
+          "package_name": "com.example.bug_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDvH_rW5CPzP27Frr3u4DLGeeCGdxcx_fE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
