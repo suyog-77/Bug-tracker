@@ -1,8 +1,9 @@
-import 'dart:convert';
+import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/bug.dart';
 
@@ -15,16 +16,57 @@ class BugController extends GetxController {
   final isSearching = false.obs;
   final titleController = TextEditingController();
 
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _bugSub;
+  CollectionReference<Map<String, dynamic>>? _collection;
+
   @override
   void onInit() {
     super.onInit();
-    loadBugs();
+    // Reload the bugs whenever someone logs in or out
+    _authSub = FirebaseAuth.instance.authStateChanges().listen(_onUser);
   }
 
   @override
   void onClose() {
+    _authSub?.cancel();
+    _bugSub?.cancel();
     titleController.dispose();
     super.onClose();
+  }
+
+  void _onUser(User? user) {
+    _bugSub?.cancel();
+    _bugSub = null;
+
+    if (user == null) {
+      _collection = null;
+      bugs.clear();
+      return;
+    }
+
+    // Each user's bugs live in users/<uid>/bugs
+    _collection = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('bugs');
+
+    _bugSub = _collection!
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .listen((snapshot) {
+          bugs.assignAll(
+            snapshot.docs.map((d) => Bug.fromMap(d.data(), id: d.id)),
+          );
+        }, onError: (_) => Get.snackbar('Error', 'Could not load your bugs'));
+  }
+
+  Future<void> _run(Future<dynamic> Function() action) async {
+    try {
+      await action();
+    } on FirebaseException {
+      Get.snackbar('Error', 'Could not save. Check your connection.');
+    }
   }
 
   void toggleSearch() {
@@ -32,38 +74,33 @@ class BugController extends GetxController {
     if (!isSearching.value) search.value = '';
   }
 
-  Future<void> loadBugs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getStringList('bugs') ?? [];
-    bugs.assignAll(saved.map((text) => Bug.fromMap(jsonDecode(text))));
-  }
-
-  Future<void> saveBugs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = bugs.map((bug) => jsonEncode(bug.toMap())).toList();
-    await prefs.setStringList('bugs', data);
-  }
-
   void addBug() {
+    final col = _collection;
     final title = titleController.text.trim();
-    if (title.isEmpty) return;
+    if (col == null || title.isEmpty) return;
 
-    bugs.add(Bug(title: title, severity: severity.value));
+    final bug = Bug(title: title, severity: severity.value);
     titleController.clear();
-    saveBugs();
+    _run(
+      () => col.add({
+        ...bug.toMap(),
+        'createdAt': DateTime.now().millisecondsSinceEpoch,
+      }),
+    );
   }
 
   void updateBug(Bug old, Bug updated) {
-    final index = bugs.indexOf(old);
-    if (index == -1) return;
+    final col = _collection;
+    if (col == null || old.id.isEmpty) return;
 
-    bugs[index] = updated;
-    saveBugs();
+    _run(() => col.doc(old.id).update(updated.toMap()));
   }
 
   void deleteBug(Bug bug) {
-    bugs.remove(bug);
-    saveBugs();
+    final col = _collection;
+    if (col == null || bug.id.isEmpty) return;
+
+    _run(() => col.doc(bug.id).delete());
   }
 
   int countFor(String name) {

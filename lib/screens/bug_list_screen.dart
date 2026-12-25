@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/auth_controller.dart';
 import '../controllers/bug_controller.dart';
 import '../models/bug.dart';
 import 'bug_detail_screen.dart';
@@ -49,6 +50,10 @@ class BugListScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.bar_chart),
             onPressed: () => Get.to(() => const DashboardScreen()),
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () => Get.find<AuthController>().logout(),
           ),
         ],
       ),
