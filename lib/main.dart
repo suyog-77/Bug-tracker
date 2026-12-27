@@ -13,22 +13,26 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  Get.put(AuthController());
+  final auth = Get.put(AuthController());
 
   runApp(GetMaterialApp(
     debugShowCheckedModeBanner: false,
     // Shows the bug list when logged in, otherwise the login screen
-    home: StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (snapshot.hasData) return BugListScreen();
-        return const LoginScreen();
-      },
-    ),
+    home: Obx(() {
+      final registering = auth.isRegistering.value;
+
+      return StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (snapshot.hasData && !registering) return BugListScreen();
+          return const LoginScreen();
+        },
+      );
+    }),
   ));
 }
