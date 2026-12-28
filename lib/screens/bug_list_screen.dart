@@ -17,10 +17,32 @@ class BugListScreen extends StatelessWidget {
   BugListScreen({super.key});
 
   final BugController c = Get.put(BugController());
+  final AuthController auth = Get.find<AuthController>();
 
   Future<void> openBug(Bug bug) async {
     final updated = await Get.to<Bug>(() => BugDetailScreen(bug: bug));
     if (updated != null) c.updateBug(bug, updated);
+  }
+
+  // Asks before deleting, because a deleted bug cannot be brought back
+  Future<void> confirmDelete(Bug bug) async {
+    final ok = await Get.dialog<bool>(
+      AlertDialog(
+        title: const Text('Delete bug?'),
+        content: Text('"${bug.title}" will be deleted permanently.'),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Get.back(result: true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) c.deleteBug(bug);
   }
 
   @override
@@ -34,27 +56,34 @@ class BugListScreen extends StatelessWidget {
             onPressed: c.toggleSearch,
           ),
         ),
-        title: Obx(
-          () => c.isSearching.value
-              ? TextField(
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    hintText: 'Search bugs',
-                    border: InputBorder.none,
-                  ),
-                  onChanged: (value) => c.search.value = value,
-                )
-              : const Text('Bug Tracker'),
-        ),
+        title: Obx(() {
+          if (c.isSearching.value) {
+            return TextField(
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'Search bugs',
+                border: InputBorder.none,
+              ),
+              onChanged: (value) => c.search.value = value,
+            );
+          }
+
+          final name = auth.userName.value;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Bug Tracker'),
+              if (name.isNotEmpty)
+                Text('Hi, $name', style: const TextStyle(fontSize: 12)),
+            ],
+          );
+        }),
         actions: [
           IconButton(
             icon: const Icon(Icons.bar_chart),
             onPressed: () => Get.to(() => const DashboardScreen()),
           ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => Get.find<AuthController>().logout(),
-          ),
+          IconButton(icon: const Icon(Icons.logout), onPressed: auth.logout),
         ],
       ),
       body: Column(
@@ -118,7 +147,7 @@ class BugListScreen extends StatelessWidget {
                     subtitle: Text('${bug.severity} - ${bug.status}'),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete),
-                      onPressed: () => c.deleteBug(bug),
+                      onPressed: () => confirmDelete(bug),
                     ),
                     onTap: () => openBug(bug),
                   );
